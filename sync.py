@@ -133,7 +133,20 @@ def fetch_collection_map(session):
     if resp.status_code != 200:
         log.warning(f"Failed to fetch collections: HTTP {resp.status_code}")
         return {}
-    data = resp.json()
+
+    # Instagram currently answers this endpoint with the HTML app shell and
+    # HTTP 200 rather than JSON, so the status check above does not catch it.
+    # Collection names are optional, so degrade instead of raising.
+    try:
+        data = resp.json()
+    except ValueError:
+        log.warning(
+            "Collections endpoint returned non-JSON "
+            f"({resp.headers.get('content-type', 'unknown')}) - "
+            "continuing without collection names"
+        )
+        return {}
+
     coll_map = {}
     for item in data.get("items", []):
         cid = str(item.get("collection_id", ""))
